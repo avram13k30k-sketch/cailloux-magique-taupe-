@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Cailloux Magique Taupe</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(14, 22, 38, 0.92);
+    --panel-border: rgba(120, 220, 255, 0.22);
+    --accent: #38bdf8;
+    --accent-2: #a855f7;
+    --gold: #fbbf24;
+    --emerald: #34d399;
+    --danger: #fb7185;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+  }
+  #game-wrap {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  canvas#game {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hud-top {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .pill {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+  .btn {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 7px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    pointer-events: auto;
+  }
+  .btn:active {
+    transform: scale(0.95);
+  }
+  .btn:hover {
+    border-color: var(--accent);
+  }
+  .btn-accent {
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    border-color: rgba(192, 132, 252, 0.6);
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #d97706, #ea580c);
+    border-color: rgba(253, 224, 71, 0.6);
+  }
+  .speed-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: auto;
+  }
+  .speed-box input[type="range"] {
+    width: 78px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .toast {
+    position: absolute;
+    top: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid var(--gold);
+    color: #fef08a;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 25;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast.show {
+    opacity: 1;
+  }
+  /* Mobile controls */
+  .mobile-controls {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 12;
+  }
+  .dpad {
+    position: relative;
+    width: 138px;
+    height: 138px;
+    pointer-events: auto;
+  }
+  .dpad-btn {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f8fafc;
+    font-size: 18px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  .dpad-btn:active, .dpad-btn.active {
+    background: rgba(56, 189, 248, 0.35);
+    border-color: var(--accent);
+    transform: scale(0.94);
+  }
+  .d-up { top: 0; left: 46px; }
+  .d-down { bottom: 0; left: 46px; }
+  .d-left { top: 46px; left: 0; }
+  .d-right { top: 46px; right: 0; }
+
+  .action-pad {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-end;
+    pointer-events: auto;
+  }
+  .big-action {
+    border-radius: 16px;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+  .big-action:active {
+    transform: scale(0.95);
+  }
+  .btn-dig {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+  }
+  .btn-surf {
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    z-index: 40;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  .modal {
+    width: 100%;
+    max-width: 660px;
+    max-height: 86vh;
+    background: #0d1526;
+    border: 1px solid rgba(125, 211, 252, 0.28);
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+  .modal-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .modal-header h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    padding: 10px 18px 0;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    padding: 8px 14px;
+    border-radius: 10px 10px 0 0;
+    background: rgba(30, 41, 59, 0.6);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-bottom: none;
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: #132038;
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .modal-body {
+    padding: 16px 18px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    background: rgba(19, 32, 56, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .card-title {
+    font-weight: 800;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-sub {
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .skins-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    gap: 10px;
+  }
+  .skin-card {
+    background: rgba(19, 32, 56, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .skin-card.equipped {
+    border-color: var(--emerald);
+    box-shadow: 0 0 16px rgba(52, 211, 153, 0.22);
+  }
+  .skin-swatch {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+  }
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 800;
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+  }
+  .badge-gold {
+    background: rgba(251, 191, 36, 0.2);
+    color: #fde047;
+  }
+  .progress-bar {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.9);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+  .npc-bubble {
+    background: rgba(30, 41, 59, 0.9);
+    border-left: 4px solid var(--gold);
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill">💎 <span id="hud-gems">0</span></div>
+      <div class="pill">🎒 <span id="hud-bag">0/12</span></div>
+      <div class="pill">⛏️ Niv.<span id="hud-pick">1</span></div>
+      <div class="pill">📍 <span id="hud-depth">0m</span></div>
+    </div>
+
+    <div class="hud-group">
+      <div class="speed-box" title="Régler la vitesse de la taupe">
+        <span>🐢 Vitesse: <span id="speed-val">0.65x</span></span>
+        <input id="speed-slider" type="range" min="0.35" max="1.30" step="0.05" value="0.65" />
+      </div>
+      <button class="btn btn-gold" id="btn-shop">🛠️ Boutique &amp; Skins</button>
+      <button class="btn btn-accent" id="btn-quests">📜 Quêtes</button>
+      <button class="btn" id="btn-sell">💰 Vendre</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="mobile-controls">
+    <div class="dpad" id="dpad">
+      <button class="dpad-btn d-up" data-dir="up" aria-label="Haut">▲</button>
+      <button class="dpad-btn d-left" data-dir="left" aria-label="Gauche">◀</button>
+      <button class="dpad-btn d-right" data-dir="right" aria-label="Droite">▶</button>
+      <button class="dpad-btn d-down" data-dir="down" aria-label="Bas">▼</button>
+    </div>
+    <div class="action-pad">
+      <button class="big-action btn-dig" id="btn-dig">⛏️ Miner</button>
+      <button class="big-action btn-surf" id="btn-surface">⬆️ Surface</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Boutique / Skins / Quêtes / PNJ -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">Boutique</h2>
+      <button class="btn" id="modal-close">✕</button>
+    </div>
+    <div class="tabs" id="modal-tabs"></div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SAVE_KEY = "cailloux_magique_taupe_save_v1";
+
+  const PICKAXE_LEVELS = [
+    { level: 1, name: "Pioche en Bois", color: "#b45309", glow: false, power: 14, cost: 0 },
+    { level: 2, name: "Pioche en Pierre", color: "#94a3b8", glow: false, power: 24, cost: 25 },
+    { level: 3, name: "Pioche en Cuivre", color: "#ea580c", glow: false, power: 38, cost: 65 },
+    { level: 4, name: "Pioche en Fer", color: "#e2e8f0", glow: false, power: 56, cost: 130 },
+    { level: 5, name: "Pioche Émeraude", color: "#10b981", glow: false, power: 80, cost: 230 },
+    { level: 6, name: "Pioche Saphir", color: "#2563eb", glow: false, power: 112, cost: 380 },
+    { level: 7, name: "Pioche Améthyste", color: "#9333ea", glow: false, power: 155, cost: 600 },
+    { level: 8, name: "Pioche Rubis", color: "#e11d48", glow: false, power: 210, cost: 920 },
+    { level: 9, name: "Pioche Solaire", color: "#facc15", glow: false, power: 280, cost: 1400 },
+    { level: 10, name: "Pioche Céleste", color: "#22d3ee", glow: false, power: 370, cost: 2100 },
+    { level: 11, name: "Pioche Void", color: "#f43f5e", glow: false, power: 490, cost: 3200 },
+    { level: 12, name: "Pioche Diamant Éternel", color: "#38bdf8", glow: true, power: 700, cost: 4800 }
+  ];
+
+  const SKINS = [
+    { id: "classique", name: "Taupe Classique", cost: 0, fur: "#7c583c", belly: "#d6b48e", hat: null, desc: "La taupe fidèle des galeries." },
+    { id: "mali", name: "Taupe du Mali", cost: 40, fur: "#5c3a21", belly: "#f59e0b", hat: "bogolan", desc: "Motifs dorés et bogolan inspirés du Mali !" },
+    { id: "neon_cyber", name: "Taupe Cyber Néon", cost: 90, fur: "#1e1b4b", belly: "#22d3ee", hat: "visor", desc: "Lueur cyan électrique." },
+    { id: "foret_mousse", name: "Taupe Mousse", cost: 130, fur: "#14532d", belly: "#86efac", hat: "leaf", desc: "Camouflage des racines profondes." },
+    { id: "volcan", name: "Taupe Magma", cost: 220, fur: "#450a0a", belly: "#fb923c", hat: "crown_fire", desc: "Chaleur des roches brûlantes." },
+    { id: "glace", name: "Taupe Glacier", cost: 320, fur: "#0c4a6e", belly: "#bae6fd", hat: "frost", desc: "Cristaux givrés en poche." },
+    { id: "royal", name: "Taupe Royale", cost: 480, fur: "#3b0764", belly: "#fde047", hat: "crown", desc: "Couronne d'or des mineurs." },
+    { id: "pirate", name: "Taupe Corsaire", cost: 650, fur: "#3f2e21", belly: "#f8fafc", hat: "bandana", desc: "Chasseuse de trésors enfouis." },
+    { id: "ninja", name: "Taupe Ninja", cost: 880, fur: "#0f172a", belly: "#ef4444", hat: "ninja", desc: "Rapide et silencieuse dans l'ombre." },
+    { id: "galactique", name: "Taupe Galactique", cost: 1200, fur: "#172554", belly: "#e879f9", hat: "star", desc: "Poussière d'étoiles et nébuleuses." },
+    { id: "fantome", name: "Taupe Fantôme", cost: 1650, fur: "#334155", belly: "#f1f5f9", hat: "halo", desc: "Esprit lumineux des cavernes." },
+    { id: "legendaire", name: "Taupe Légendaire", cost: 2400, fur: "#78350f", belly: "#fef08a", hat: "legend", desc: "Maîtresse absolue des cailloux magiques." }
+  ];
+
+  const ROCK_TYPES = {
+    air:      { id: "air",      name: "Air",              hp: 0,   gemValue: 0,  color: null },
+    dirt:     { id: "dirt",     name: "Terre",            hp: 18,  gemValue: 1,  color: "#5c3d24" },
+    stone:    { id: "stone",    name: "Pierre",           hp: 45,  gemValue: 2,  color: "#64748b" },
+    quartz:   { id: "quartz",   name: "Caillou Quartz",   hp: 75,  gemValue: 6,  color: "#cbd5e1", crystal: "#f8fafc" },
+    amethyst: { id: "amethyst", name: "Cristal Violet",   hp: 130, gemValue: 14, color: "#581c87", crystal: "#d8b4fe" },
+    emerald:  { id: "emerald",  name: "Émeraude Magique", hp: 220, gemValue: 28, color: "#064e3b", crystal: "#34d399" },
+    ruby:     { id: "ruby",     name: "Rubis Ardent",     hp: 360, gemValue: 50, color: "#4c0519", crystal: "#fb7185" },
+    diamond:  { id: "diamond",  name: "Diamant Céleste",  hp: 580, gemValue: 95, color: "#082f49", crystal: "#38bdf8" }
+  };
+
+  const QUEST_TEMPLATES = [
+    { id: "q1", title: "Premiers Cailloux", desc: "Casse 15 blocs sous terre.", type: "mined", target: 15, reward: 35 },
+    { id: "q2", title: "Chasseur de Cristaux", desc: "Récolte 12 cristaux en sac.", type: "crystals", target: 12, reward: 75 },
+    { id: "q3", title: "Descente Profonde", desc: "Atteins 12m de profondeur.", type: "depth", target: 12, reward: 110 },
+    { id: "q4", title: "Marchand Prospère", desc: "Gagne 250 gemmes au total.", type: "earned", target: 250, reward: 160 },
+    { id: "q5", title: "Maître des Profondeurs", desc: "Casse 80 blocs au total.", type: "mined", target: 80, reward: 260 },
+    { id: "q6", title: "Roi des Cristaux", desc: "Atteins 28m de profondeur.", type: "depth", target: 28, reward: 420 }
+  ];
+
+  const COLS = 21;
+  const ROWS = 120;
+  const TILE = 48;
+  const SURFACE_ROWS = 4;
+
+  function defaultState() {
+    return {
+      gems: 30,
+      totalEarned: 30,
+      bagCapacity: 12,
+      bag: [], // { name, value, color }
+      pickaxeLevel: 1,
+      speedMultiplier: 0.65,
+      skinId: "classique",
+      unlockedSkins: ["classique"],
+      stats: {
+        mined: 0,
+        crystals: 0,
+        maxDepth: 0
+      },
+      claimedQuests: []
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return Object.assign(defaultState(), parsed, {
+        stats: Object.assign(defaultState().stats, parsed.stats || {})
+      });
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  let state = loadState();
+
+  // Grid generation
+  const grid = [];
+  function generateWorld() {
+    grid.length = 0;
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        if (r < SURFACE_ROWS) {
+          row.push({ type: "air", hp: 0, maxHp: 0 });
+          continue;
+        }
+        const depth = r - SURFACE_ROWS + 1;
+        const roll = Math.random();
+        let type = "dirt";
+
+        if (depth <= 4) {
+          if (roll < 0.14) type = "quartz";
+          else if (roll < 0.45) type = "dirt";
+          else type = "stone";
+        } else if (depth <= 12) {
+          if (roll < 0.08) type = "amethyst";
+          else if (roll < 0.22) type = "quartz";
+          else if (roll < 0.62) type = "stone";
+          else type = "dirt";
+        } else if (depth <= 24) {
+          if (roll < 0.07) type = "emerald";
+          else if (roll < 0.18) type = "amethyst";
+          else if (roll < 0.30) type = "quartz";
+          else type = "stone";
+        } else {
+          if (roll < 0.06) type = "diamond";
+          else if (roll < 0.15) type = "ruby";
+          else if (roll < 0.28) type = "emerald";
+          else if (roll < 0.40) type = "amethyst";
+          else type = "stone";
+        }
+
+        const spec = ROCK_TYPES[type];
+        const scaledHp = Math.round(spec.hp * (1 + depth * 0.035));
+        row.push({ type, hp: scaledHp, maxHp: scaledHp });
+      }
+      grid.push(row);
+    }
+  }
+  generateWorld();
+
+  // Surface NPCs
+  const npcs = [
+    { id: "mireille", name: "Mireille", role: "Pioches & Sac", x: 5, y: SURFACE_ROWS - 1, color: "#f472b6", tab: "tools" },
+    { id: "barnabé",  name: "Barnabé",  role: "Quêtes",       x: 10, y: SURFACE_ROWS - 1, color: "#34d399", tab: "quests" },
+    { id: "gaston",   name: "Gaston",   role: "Skins & Aide", x: 15, y: SURFACE_ROWS - 1, color: "#fbbf24", tab: "skins" }
+  ];
+
+  // Player state
+  const player = {
+    gx: 8,
+    gy: SURFACE_ROWS - 1,
+    vx: 8,
+    vy: SURFACE_ROWS - 1,
+    dir: "right",
+    swingAnim: 0,
+    moveCooldown: 0
+  };
+
+  const particles = [];
+  const floatingTexts = [];
+  const heldDirs = new Set();
+  let digHeld = false;
+  let digRepeatTimer = 0;
+
+  // Canvas setup
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // Toast helper
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+
+  function getPickaxe() {
+    return PICKAXE_LEVELS[Math.max(0, Math.min(PICKAXE_LEVELS.length - 1, state.pickaxeLevel - 1))];
+  }
+
+  function updateHUD() {
+    document.getElementById("hud-gems").textContent = state.gems;
+    document.getElementById("hud-bag").textContent = `${state.bag.length}/${state.bagCapacity}`;
+    document.getElementById("hud-pick").textContent = state.pickaxeLevel;
+    const depthMeters = Math.max(0, player.gy - (SURFACE_ROWS - 1));
+    document.getElementById("hud-depth").textContent = `${depthMeters}m`;
+    document.getElementById("speed-val").textContent = `${state.speedMultiplier.toFixed(2)}x`;
+    document.getElementById("speed-slider").value = state.speedMultiplier;
+  }
+
+  function spawnParticles(wx, wy, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 110;
+      particles.push({
+        x: wx,
+        y: wy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 30,
+        size: 3 + Math.random() * 4,
+        color,
+        life: 0.45 + Math.random() * 0.25
+      });
+    }
+  }
+
+  function spawnFloatingText(wx, wy, text, color = "#fde047") {
+    floatingTexts.push({
+      x: wx,
+      y: wy,
+      vy: -36,
+      text,
+      color,
+      life: 1.0
+    });
+  }
+
+  function sellBag() {
+    if (state.bag.length === 0) {
+      showToast("Ton sac est vide !");
+      return;
+    }
+    let total = 0;
+    for (const item of state.bag) total += item.value;
+    state.bag = [];
+    state.gems += total;
+    state.totalEarned += total;
+    saveState();
+    updateHUD();
+    spawnFloatingText(player.vx * TILE + TILE / 2, player.vy * TILE - 10, `+${total} 💎`, "#34d399");
+    showToast(`Vendu pour +${total} gemmes !`);
+  }
+
+  function goSurface() {
+    player.gx = 8;
+    player.gy = SURFACE_ROWS - 1;
+    player.vx = player.gx;
+    player.vy = player.gy;
+    updateHUD();
+    showToast("Remonté à la surface !");
+  }
+
+  function checkNearbyNPC() {
+    for (const npc of npcs) {
+      const dist = Math.hypot(player.gx - npc.x, player.gy - npc.y);
+      if (dist <= 1.35) {
+        openModal(npc.tab, npc);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function tryMineOrMove(dir) {
+    if (document.getElementById("modal").classList.contains("open")) return;
+    player.dir = dir;
+    let nx = player.gx;
+    let ny = player.gy;
+    if (dir === "left") nx--;
+    else if (dir === "right") nx++;
+    else if (dir === "up") ny--;
+    else if (dir === "down") ny++;
+
+    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) return;
+
+    const cell = grid[ny][nx];
+    if (cell.type === "air") {
+      player.gx = nx;
+      player.gy = ny;
+      const depth = Math.max(0, player.gy - (SURFACE_ROWS - 1));
+      if (depth > state.stats.maxDepth) state.stats.maxDepth = depth;
+      updateHUD();
+      checkNearbyNPC();
+      return;
+    }
+
+    // Mine block
+    const pick = getPickaxe();
+    player.swingAnim = 1.0;
+    cell.hp -= pick.power;
+    const spec = ROCK_TYPES[cell.type];
+    spawnParticles(nx * TILE + TILE / 2, ny * TILE + TILE / 2, spec.crystal || spec.color, 6);
+
+    if (cell.hp <= 0) {
+      grid[ny][nx] = { type: "air", hp: 0, maxHp: 0 };
+      state.stats.mined++;
+      spawnParticles(nx * TILE + TILE / 2, ny * TILE + TILE / 2, spec.crystal || spec.color, 12);
+
+      if (spec.crystal) {
+        if (state.bag.length < state.bagCapacity) {
+          state.bag.push({ name: spec.name, value: spec.gemValue, color: spec.crystal });
+          state.stats.crystals++;
+          spawnFloatingText(nx * TILE + TILE / 2, ny * TILE + 12, `+1 ${spec.name}`, spec.crystal);
+        } else {
+          spawnFloatingText(nx * TILE + TILE / 2, ny * TILE + 12, "Sac plein !", "#fb7185");
+        }
+      }
+      saveState();
+      updateHUD();
+    }
+  }
+
+  function digInFacingDirection() {
+    tryMineOrMove(player.dir);
+  }
+
+  // Input handlers
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "arrowup" || k === "z" || k === "w") { e.preventDefault(); heldDirs.add("up"); }
+    else if (k === "arrowdown" || k === "s") { e.preventDefault(); heldDirs.add("down"); }
+    else if (k === "arrowleft" || k === "q" || k === "a") { e.preventDefault(); heldDirs.add("left"); }
+    else if (k === "arrowright" || k === "d") { e.preventDefault(); heldDirs.add("right"); }
+    else if (k === " " || k === "e") { e.preventDefault(); digHeld = true; }
+    else if (k === "escape") { closeModal(); }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "arrowup" || k === "z" || k === "w") heldDirs.delete("up");
+    else if (k === "arrowdown" || k === "s") heldDirs.delete("down");
+    else if (k === "arrowleft" || k === "q" || k === "a") heldDirs.delete("left");
+    else if (k === "arrowright" || k === "d") heldDirs.delete("right");
+    else if (k === " " || k === "e") digHeld = false;
+  });
+
+  document.querySelectorAll(".dpad-btn").forEach((btn) => {
+    const dir = btn.dataset.dir;
+    const start = (ev) => { ev.preventDefault(); heldDirs.add(dir); btn.classList.add("active"); };
+    const end = (ev) => { ev.preventDefault(); heldDirs.delete(dir); btn.classList.remove("active"); };
+    btn.addEventListener("pointerdown", start);
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointerleave", end);
+    btn.addEventListener("pointercancel", end);
+  });
+
+  const btnDig = document.getElementById("btn-dig");
+  btnDig.addEventListener("pointerdown", (e) => { e.preventDefault(); digHeld = true; digInFacingDirection(); });
+  btnDig.addEventListener("pointerup", () => { digHeld = false; });
+  btnDig.addEventListener("pointerleave", () => { digHeld = false; });
+
+  document.getElementById("btn-surface").addEventListener("click", goSurface);
+  document.getElementById("btn-sell").addEventListener("click", sellBag);
+  document.getElementById("btn-shop").addEventListener("click", () => openModal("tools"));
+  document.getElementById("btn-quests").addEventListener("click", () => openModal("quests"));
+
+  document.getElementById("speed-slider").addEventListener("input", (e) => {
+    state.speedMultiplier = parseFloat(e.target.value) || 0.65;
+    saveState();
+    updateHUD();
+  });
+
+  // Modal rendering
+  const modal = document.getElementById("modal");
+  const modalTitle = document.getElementById("modal-title");
+  const modalTabs = document.getElementById("modal-tabs");
+  const modalBody = document.getElementById("modal-body");
+  let activeTab = "tools";
+  let activeNPC = null;
+
+  function openModal(tab = "tools", npc = null) {
+    activeTab = tab;
+    activeNPC = npc;
+    modal.classList.add("open");
+    renderModal();
+  }
+
+  function closeModal() {
+    modal.classList.remove("open");
+  }
+
+  document.getElementById("modal-close").addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+  function renderModal() {
+    const titles = {
+      tools: "🛠️ Atelier & Pioches",
+      skins: "🎭 Boutique Skins de Taupe",
+      quests: "📜 Quêtes de Barnabé"
+    };
+    modalTitle.textContent = titles[activeTab] || "Menu";
+
+    const tabDefs = [
+      { id: "tools", label: "⛏️ Pioches & Sac" },
+      { id: "skins", label: "🎭 Skins (12)" },
+      { id: "quests", label: "📜 Quêtes" }
+    ];
+
+    modalTabs.innerHTML = "";
+    for (const t of tabDefs) {
+      const b = document.createElement("button");
+      b.className = "tab-btn" + (t.id === activeTab ? " active" : "");
+      b.textContent = t.label;
+      b.onclick = () => { activeTab = t.id; renderModal(); };
+      modalTabs.appendChild(b);
+    }
+
+    modalBody.innerHTML = "";
+
+    if (activeNPC) {
+      const bubble = document.createElement("div");
+      bubble.className = "npc-bubble";
+      const lines = {
+        mireille: "Salut mineur ! Plus ta pioche monte de niveau, plus elle change de couleur et casse vite. Au niveau 12, elle brille de mille feux !",
+        barnabé: "J'ai des objectifs pour toi ! Accomplis-les et récupère tes gemmes directement ici.",
+        gaston: "Regarde ces skins ! La Taupe du Mali t'attend, et tu peux aussi régler ta vitesse en haut."
+      };
+      bubble.textContent = `${activeNPC.name} : "${lines[activeNPC.id] || "Bonne chance sous terre !"}"`;
+      modalBody.appendChild(bubble);
+    }
+
+    if (activeTab === "tools") {
+      const currentPick = getPickaxe();
+      const nextPick = PICKAXE_LEVELS[state.pickaxeLevel]; // 0-indexed next level
+
+      const pickCard = document.createElement("div");
+      pickCard.className = "card";
+      if (nextPick) {
+        pickCard.innerHTML = `
+          <div class="card-info">
+            <div class="card-title">
+              <span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${nextPick.color};box-shadow:${nextPick.glow ? "0 0 10px " + nextPick.color : "none"}"></span>
+              ${nextPick.name} (Niv. ${nextPick.level}) ${nextPick.glow ? '<span class="badge badge-gold">✨ BRILLANTE</span>' : ""}
+            </div>
+            <div class="card-sub">Puissance : ${nextPick.power} • Actuelle : ${currentPick.name} (${currentPick.power})</div>
+          </div>
+          <button class="btn btn-gold" id="buy-pick">${nextPick.cost} 💎</button>
+        `;
+      } else {
+        pickCard.innerHTML = `
+          <div class="card-info">
+            <div class="card-title">✨ ${currentPick.name} (Niv. MAX 12)</div>
+            <div class="card-sub">Ta pioche est au niveau maximum et brille d'une aura magique !</div>
+          </div>
+          <span class="badge badge-gold">MAX</span>
+        `;
+      }
+      modalBody.appendChild(pickCard);
+
+      const buyPickBtn = pickCard.querySelector("#buy-pick");
+      if (buyPickBtn && nextPick) {
+        buyPickBtn.onclick = () => {
+          if (state.gems < nextPick.cost) {
+            showToast("Pas assez de gemmes !");
+            return;
+          }
+          state.gems -= nextPick.cost;
+          state.pickaxeLevel = nextPick.level;
+          saveState();
+          updateHUD();
+          renderModal();
+          showToast(`Pioche améliorée : ${nextPick.name} !`);
+        };
+      }
+
+      const bagCost = Math.round(35 * Math.pow(1.45, Math.max(0, (state.bagCapacity - 12) / 6)));
+      const bagCard = document.createElement("div");
+      bagCard.className = "card";
+      bagCard.innerHTML = `
+        <div class="card-info">
+          <div class="card-title">🎒 Sac à Cristaux (+6 places)</div>
+          <div class="card-sub">Capacité actuelle : ${state.bagCapacity} cristaux</div>
+        </div>
+        <button class="btn btn-accent" id="buy-bag">${bagCost} 💎</button>
+      `;
+      modalBody.appendChild(bagCard);
+      bagCard.querySelector("#buy-bag").onclick = () => {
+        if (state.gems < bagCost) {
+          showToast("Pas assez de gemmes !");
+          return;
+        }
+        state.gems -= bagCost;
+        state.bagCapacity += 6;
+        saveState();
+        updateHUD();
+        renderModal();
+        showToast(`Sac agrandi à ${state.bagCapacity} places !`);
+      };
+
+      const sellCard = document.createElement("div");
+      sellCard.className = "card";
+      const bagVal = state.bag.reduce((s, x) => s + x.value, 0);
+      sellCard.innerHTML = `
+        <div class="card-info">
+          <div class="card-title">💰 Vendre le sac (${state.bag.length}/${state.bagCapacity})</div>
+          <div class="card-sub">Valeur actuelle : ${bagVal} gemmes</div>
+        </div>
+        <button class="btn btn-gold" id="modal-sell">Vendre</button>
+      `;
+      modalBody.appendChild(sellCard);
+      sellCard.querySelector("#modal-sell").onclick = () => { sellBag(); renderModal(); };
+    }
+
+    if (activeTab === "skins") {
+      const gridEl = document.createElement("div");
+      gridEl.className = "skins-grid";
+
+      for (const skin of SKINS) {
+        const unlocked = state.unlockedSkins.includes(skin.id);
+        const equipped = state.skinId === skin.id;
+        const card = document.createElement("div");
+        card.className = "skin-card" + (equipped ? " equipped" : "");
+        card.innerHTML = `
+          <div class="skin-swatch" style="background:linear-gradient(135deg, ${skin.fur}, ${skin.belly})">🐹</div>
+          <div style="font-weight:800;font-size:14px">${skin.name}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${skin.desc}</div>
+          <button class="btn ${equipped ? "btn-accent" : unlocked ? "" : "btn-gold"}" style="width:100%;justify-content:center">
+            ${equipped ? "✓ Équipée" : unlocked ? "Équiper" : `${skin.cost} 💎`}
+          </button>
+        `;
+        const btn = card.querySelector("button");
+        btn.onclick = () => {
+          if (unlocked) {
+            state.skinId = skin.id;
+            saveState();
+            renderModal();
+            showToast(`Skin équipé : ${skin.name}`);
+          } else {
+            if (state.gems < skin.cost) {
+              showToast("Pas assez de gemmes !");
+              return;
+            }
+            state.gems -= skin.cost;
+            state.unlockedSkins.push(skin.id);
+            state.skinId = skin.id;
+            saveState();
+            updateHUD();
+            renderModal();
+            showToast(`Nouveau skin débloqué : ${skin.name} !`);
+          }
+        };
+        gridEl.appendChild(card);
+      }
+      modalBody.appendChild(gridEl);
+    }
+
+    if (activeTab === "quests") {
+      for (const q of QUEST_TEMPLATES) {
+        let cur = 0;
+        if (q.type === "mined") cur = state.stats.mined;
+        else if (q.type === "crystals") cur = state.stats.crystals;
+        else if (q.type === "depth") cur = state.stats.maxDepth;
+        else if (q.type === "earned") cur = state.totalEarned;
+
+        const pct = Math.min(100, Math.round((cur / q.target) * 100));
+        const claimed = state.claimedQuests.includes(q.id);
+        const done = cur >= q.target;
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-info" style="flex:1">
+            <div class="card-title">${q.title} <span class="badge">+${q.reward} 💎</span></div>
+            <div class="card-sub">${q.desc} (${Math.min(cur, q.target)}/${q.target})</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>
+          <button class="btn ${claimed ? "" : done ? "btn-gold" : ""}" ${(!done || claimed) ? "disabled" : ""}>
+            ${claimed ? "Récupéré" : done ? "Réclamer" : `${pct}%`}
+          </button>
+        `;
+        const btn = card.querySelector("button");
+        if (done && !claimed) {
+          btn.onclick = () => {
+            state.claimedQuests.push(q.id);
+            state.gems += q.reward;
+            state.totalEarned += q.reward;
+            saveState();
+            updateHUD();
+            renderModal();
+            showToast(`Quête validée : +${q.reward} 💎 !`);
+          };
+        }
+        modalBody.appendChild(card);
+      }
+    }
+  }
+
+  // Drawing helpers
+  function getSkin() {
+    return SKINS.find((s) => s.id === state.skinId) || SKINS[0];
+  }
+
+  function drawMole(px, py, timeSec) {
+    const skin = getSkin();
+    const pick = getPickaxe();
+    const cx = px + TILE / 2;
+    const cy = py + TILE / 2;
+
+    // Glowing aura for max pickaxe (level 12)
+    if (pick.glow) {
+      const pulse = 0.65 + 0.35 * Math.sin(timeSec * 7);
+      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, TILE * 0.95);
+      grad.addColorStop(0, `rgba(56, 189, 248, ${0.42 * pulse})`);
+      grad.addColorStop(0.6, `rgba(168, 85, 247, ${0.22 * pulse})`);
+      grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, TILE * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (Math.random() < 0.35) {
+        spawnParticles(
+          cx + (Math.random() - 0.5) * TILE * 0.8,
+          cy + (Math.random() - 0.5) * TILE * 0.8,
+          Math.random() < 0.5 ? "#38bdf8" : "#fde047",
+          1
+        );
+      }
+    }
+
+    // Body
+    ctx.fillStyle = skin.fur;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 3, 16, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Belly
+    ctx.fillStyle = skin.belly;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 7, 10, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes
+    const lookX = player.dir === "left" ? -3 : player.dir === "right" ? 3 : 0;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(cx - 5 + lookX, cy - 3, 3.3, 0, Math.PI * 2);
+    ctx.arc(cx + 5 + lookX, cy - 3, 3.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(cx - 5 + lookX * 1.2, cy - 3, 1.7, 0, Math.PI * 2);
+    ctx.arc(cx + 5 + lookX * 1.2, cy - 3, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pink nose
+    ctx.fillStyle = "#f472b6";
+    ctx.beginPath();
+    ctx.ellipse(cx + lookX * 1.3, cy + 2, 4, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Skin accessory
+    if (skin.hat === "bogolan") {
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(cx - 12, cy - 15, 24, 5);
+    } else if (skin.hat === "crown" || skin.hat === "crown_fire") {
+      ctx.fillStyle = skin.hat === "crown_fire" ? "#fb923c" : "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(cx - 11, cy - 11);
+      ctx.lineTo(cx - 12, cy - 21);
+      ctx.lineTo(cx - 4, cy - 15);
+      ctx.lineTo(cx, cy - 23);
+      ctx.lineTo(cx + 4, cy - 15);
+      ctx.lineTo(cx + 12, cy - 21);
+      ctx.lineTo(cx + 11, cy - 11);
+      ctx.closePath();
+      ctx.fill();
+    } else if (skin.hat === "visor") {
+      ctx.fillStyle = "#22d3ee";
+      ctx.fillRect(cx - 10, cy - 6, 20, 4);
+    } else if (skin.hat === "ninja") {
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(cx - 14, cy - 11, 28, 4);
+    }
+
+    // Pickaxe swing
+    const swingAngle = player.swingAnim > 0
+      ? Math.sin((1 - player.swingAnim) * Math.PI) * 1.4 - 0.5
+      : -0.4;
+    const handX = cx + (player.dir === "left" ? -14 : 14);
+    const handY = cy + 2;
+
+    ctx.save();
+    ctx.translate(handX, handY);
+    if (player.dir === "left") ctx.scale(-1, 1);
+    ctx.rotate(swingAngle);
+
+    // Handle
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.lineTo(14, -12);
+    ctx.stroke();
+
+    // Pickaxe head
+    if (pick.glow) {
+      ctx.shadowColor = pick.color;
+      ctx.shadowBlur = 14;
+    }
+    ctx.strokeStyle = pick.color;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(10, -10, 11, -Math.PI * 0.85, Math.PI * 0.25);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function render(timeSec) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    const camX = Math.max(0, Math.min(COLS * TILE - w, player.vx * TILE + TILE / 2 - w / 2));
+    const camY = Math.max(0, Math.min(ROWS * TILE - h, player.vy * TILE + TILE / 2 - h / 2));
+
+    // Sky & underground backdrop
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, SURFACE_ROWS * TILE - camY);
+    skyGrad.addColorStop(0, "#0ea5e9");
+    skyGrad.addColorStop(1, "#38bdf8");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = "#080d18";
+    ctx.fillRect(0, Math.max(0, SURFACE_ROWS * TILE - camY), w, h);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // Grass strip on surface
+    const grassY = (SURFACE_ROWS - 1) * TILE + TILE - 10;
+    ctx.fillStyle = "#16a34a";
+    ctx.fillRect(0, grassY, COLS * TILE, 12);
+
+    // Visible tiles
+    const startCol = Math.max(0, Math.floor(camX / TILE) - 1);
+    const endCol = Math.min(COLS - 1, Math.ceil((camX + w) / TILE) + 1);
+    const startRow = Math.max(0, Math.floor(camY / TILE) - 1);
+    const endRow = Math.min(ROWS - 1, Math.ceil((camY + h) / TILE) + 1);
+
+    for (let r = startRow; r <= endRow; r++) {
+      for (let c = startCol; c <= endCol; c++) {
+        const cell = grid[r][c];
+        if (cell.type === "air") continue;
+        const spec = ROCK_TYPES[cell.type];
+        const x = c * TILE;
+        const y = r * TILE;
+
+        ctx.fillStyle = spec.color;
+        ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+
+        if (spec.crystal) {
+          ctx.fillStyle = spec.crystal;
+          ctx.beginPath();
+          ctx.moveTo(x + TILE * 0.5, y + 8);
+          ctx.lineTo(x + TILE * 0.78, y + TILE * 0.5);
+          ctx.lineTo(x + TILE * 0.5, y + TILE * 0.82);
+          ctx.lineTo(x + TILE * 0.22, y + TILE * 0.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Crack overlay when damaged
+        if (cell.hp < cell.maxHp) {
+          const ratio = 1 - cell.hp / cell.maxHp;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.35 + ratio * 0.5})`;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+        }
+      }
+    }
+
+    // NPCs on surface
+    for (const npc of npcs) {
+      const nx = npc.x * TILE + TILE / 2;
+      const ny = npc.y * TILE + TILE / 2;
+      ctx.fillStyle = npc.color;
+      ctx.beginPath();
+      ctx.arc(nx, ny, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(npc.name, nx, ny - 21);
+    }
+
+    // Player mole
+    drawMole(player.vx * TILE, player.vy * TILE, timeSec);
+
+    // Particles
+    for (const p of particles) {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+
+    // Floating texts
+    for (const ft of floatingTexts) {
+      ctx.fillStyle = ft.color;
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+
+    ctx.restore();
+  }
+
+  // Main loop
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const timeSec = now / 1000;
+
+    player.moveCooldown = Math.max(0, player.moveCooldown - dt);
+    if (player.moveCooldown <= 0 && heldDirs.size > 0) {
+      const dir = Array.from(heldDirs).pop();
+      tryMineOrMove(dir);
+      player.moveCooldown = 0.22 / Math.max(0.25, state.speedMultiplier);
+    }
+
+    if (digHeld) {
+      digRepeatTimer -= dt;
+      if (digRepeatTimer <= 0) {
+        digInFacingDirection();
+        digRepeatTimer = 0.24 / Math.max(0.25, state.speedMultiplier);
+      }
+    } else {
+      digRepeatTimer = 0;
+    }
+
+    // Smooth visual interpolation tied to speedMultiplier
+    const lerpSpeed = Math.min(1, dt * (7.5 * state.speedMultiplier + 3.5));
+    player.vx += (player.gx - player.vx) * lerpSpeed;
+    player.vy += (player.gy - player.vy) * lerpSpeed;
+    player.swingAnim = Math.max(0, player.swingAnim - dt * 4.5);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    render(timeSec);
+    requestAnimationFrame(loop);
+  }
+
+  updateHUD();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
